@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/favicon.svg" width="88" height="88" alt="印象笔记逃跑计划图标">
+</p>
+
 # 印象笔记逃跑计划
 
 一款**带可视化选择界面**的印象笔记（Yinxiang / Evernote 中国区）导出工具：在浏览器里按笔记本浏览、搜索并勾选，**只导出你指定的笔记**，输出标准 Markdown（可选 Obsidian 双链）与 ENEX，图片和附件自动本地化，可直接导入 Obsidian、Joplin、ima 等笔记软件。
@@ -241,7 +245,10 @@ public/
 └── index.html
 
 scripts/                  # 验证脚本与 fixtures（ENEX/ENML DTD、mock SDK）
-docs/                     # 设计与改动记录
+docs/
+├── assets/favicon.miora   # 图标画布源文件
+├── screenshots/           # README 界面预览
+└── ...                    # 旧实现设计文档（历史遗留）
 ```
 
 ## 环境变量
