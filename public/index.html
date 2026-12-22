@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>印象笔记导出</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>印象笔记导出</h1>
+          <p class="subtitle">本地导出 Markdown 与 ENEX</p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="主导航">
+        <button class="tab-btn active" data-tab="export" type="button">导出</button>
+        <button class="tab-btn" data-tab="convert" type="button">导出记录</button>
+        <button class="tab-btn" data-tab="settings" type="button">设置</button>
+      </nav>
+    </header>
+
+    <main class="tab-content">
+      <!-- 导出 Tab -->
+      <section id="tab-export" class="tab-panel">
+        <div class="export-layout">
+          <!-- 左侧：笔记本 -->
+          <aside class="panel export-sidebar">
+            <div class="panel-header">
+              <div class="panel-heading">
+                <h2>笔记本</h2>
+              </div>
+              <div class="panel-actions">
+                <button type="button" id="selectNotebooksBtn" class="btn btn-ghost btn-small" style="display: none;">全选</button>
+                <button type="button" id="loadNotebooksBtn" class="btn btn-secondary btn-small" title="从印象笔记重新拉取全部笔记本和笔记">重新同步</button>
+              </div>
+            </div>
+            <p class="panel-meta" id="syncStatus">尚未同步</p>
+
+            <div class="search-box">
+              <input type="text" id="notebookSearch" placeholder="搜索笔记本" class="search-input" autocomplete="off">
+              <button type="button" id="clearNotebookSearch" class="search-clear" title="清除">&times;</button>
+            </div>
+
+            <div id="notebooksErrorMsg" class="error-message" style="display: none;"></div>
+
+            <div id="notebookList" class="list-container notebook-list">
+              <p class="placeholder">正在读取本地数据…</p>
+            </div>
+          </aside>
+
+          <!-- 右侧：笔记 -->
+          <section class="panel export-main">
+            <div class="panel-header">
+              <div class="note-heading">
+                <h2 id="noteTitle">选择笔记</h2>
+                <span id="notebookNameDivider" class="divider" style="display: none;"></span>
+                <span id="currentNotebookName" class="notebook-subtitle"></span>
+              </div>
+              <span id="exportModeHint" class="export-mode-hint"></span>
+            </div>
+
+            <div class="search-box">
+              <input type="text" id="noteSearch" placeholder="搜索当前笔记本中的笔记" class="search-input" autocomplete="off">
+              <button type="button" id="clearNoteSearch" class="search-clear" title="清除">&times;</button>
+            </div>
+
+            <div id="noteList" class="list-container note-list">
+              <p class="placeholder">从左侧选择一个笔记本查看笔记</p>
+            </div>
+
+            <!-- 底部操作栏 -->
+            <div class="export-footer">
+              <div class="export-footer-top">
+                <div class="selection-summary" id="selectionSummary">未选择任何笔记</div>
+                <div class="export-option">
+                  <label for="linkStyleSelect">链接格式</label>
+                  <select id="linkStyleSelect">
+                    <option value="standard">标准 Markdown</option>
+                    <option value="obsidian">Obsidian 双链</option>
+                  </select>
+                </div>
+              </div>
+              <div class="export-actions">
+                <button id="exportSelectedBtn" class="btn btn-primary" disabled>导出选中</button>
+                <button id="exportNotebookBtn" class="btn btn-secondary" disabled>导出全部笔记本</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 导出记录 Tab -->
+      <section id="tab-convert" class="tab-panel">
+        <div class="card">
+          <div class="convert-header">
+            <div>
+              <h2>导出记录</h2>
+              <p class="card-desc">每次导出都会同时生成 Markdown 与 ENEX，可在这里重新下载。</p>
+            </div>
+            <button type="button" id="refreshTasksBtn" class="btn btn-secondary btn-small">刷新</button>
+          </div>
+          <div id="convertTaskList" class="convert-task-list">
+            <p class="placeholder">加载中…</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>导出内容说明</h2>
+          <ul class="info-list">
+            <li><strong>目录结构：</strong>每个笔记本一个文件夹，笔记保存为 <code>.md</code> 文件；图片和附件统一放在该笔记本下的 <code>assets/</code> 目录。</li>
+            <li><strong>标准 Markdown：</strong>使用 <code>![](./assets/xxx.png)</code> 相对链接，兼容 Obsidian、Joplin、ima 等大多数支持 Markdown 的工具。</li>
+            <li><strong>Obsidian 双链：</strong>图片使用 <code>![[笔记本/assets/xxx.png]]</code>、笔记使用 <code>[[...]]</code> 语法，适合直接放进 Obsidian 库。</li>
+            <li><strong>Frontmatter：</strong>每篇笔记开头包含 <code>title</code>、<code>notebook</code>、<code>created</code>、<code>updated</code>、<code>source</code> 字段。</li>
+            <li><strong>内部链接：</strong>印象笔记内部笔记链接会按 GUID 转成相对链接；目标笔记不在本次导出范围内的会降级为纯文本。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 设置 Tab -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card" id="settingsConfigCard">
+          <h2>配置</h2>
+          <div id="settingsConfigContent">
+            <p class="placeholder">加载中...</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <details class="help-details">
+            <summary class="help-summary">使用本地配置文件</summary>
+            <div class="help-content">
+              <p>您也可以直接编辑 <code>config.json</code> 文件：</p>
+              <p><strong>文件位置：</strong>项目根目录/config.json</p>
+              <pre class="code-block">{
+  "token": "your_token_here",
+  "noteStoreUrl": "https://app.yinxiang.com/shard/s1/notestore",
+  "port": 3000
+}</pre>
+              <p>修改后需重启服务生效。</p>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>常见问题</h2>
+          <ul class="info-list faq-list">
+            <li><strong>Token 验证失败？</strong>确保 Token 没有过期或被撤销，并确认 NoteStore URL 格式正确（形如 <code>https://app.yinxiang.com/shard/s1/notestore</code>）。</li>
+            <li><strong>导出速度慢？</strong>印象笔记 API 有调用频率限制，程序会自动控制请求速度；包含大量图片的笔记需要更多下载时间。</li>
+            <li><strong>部分内容无法导出？</strong>加密内容无法导出，会显示为提示文字；复杂表格可能格式不完美。</li>
+            <li><strong>看不到回收站里的笔记？</strong>已移入回收站的笔记不计入笔记本的笔记数，也不会被导出。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>数据仅在本机处理，不会上传到任何外部服务器</p>
+      <p class="footer-links">
+        <a class="footer-link" href="https://github.com/wuruofan/yinxiang-notes-export" target="_blank" rel="noopener noreferrer">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+          </svg>
+          <span>GitHub 仓库</span>
+          <span class="footer-repo">wuruofan/yinxiang-notes-export</span>
+        </a>
+      </p>
+    </footer>
+  </div>
+
+  <!-- 运行日志（左下角折叠） -->
+  <div class="log-panel-collapsed" id="logPanel">
+    <div class="log-panel-header" id="logHeader">
+      <span class="log-panel-title">运行日志</span>
+      <span class="log-panel-toggle" id="logToggle">▴</span>
+    </div>
+    <div class="log-panel-content" id="logContent" style="display: none;"></div>
+  </div>
+
+  <!-- 模块化脚本加载顺序 -->
+  <script src="js/utils/helpers.js"></script>
+  <script src="js/utils/dom.js"></script>
+  <script src="js/modules/state.module.js"></script>
+  <script src="js/modules/api.module.js"></script>
+  <script src="js/modules/settings.module.js"></script>
+  <script src="js/modules/export.module.js"></script>
+  <script src="js/modules/convert.module.js"></script>
+  <script src="js/modules/ui.module.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
