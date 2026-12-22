@@ -1,0 +1,42 @@
+{
+  "name": "yinxiang-notes-export",
+  "version": "1.0.0",
+  "description": "印象笔记导出工具 - 将笔记导出为 Markdown 格式",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "nodemon server/index.js",
+    "verify:p0": "node scripts/verify-p0.js",
+    "verify:e2e": "node scripts/verify-e2e.js",
+    "verify:sync": "node scripts/verify-sync.js",
+    "verify:markdown": "node scripts/verify-markdown.js"
+  },
+  "keywords": [
+    "evernote",
+    "yinxiang",
+    "markdown",
+    "export"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "better-sqlite3": "^11.7.0",
+    "cors": "^2.8.5",
+    "css-select": "^7.0.0",
+    "dotenv": "^16.4.7",
+    "enml-js": "^0.1.3",
+    "evernote": "^2.0.5",
+    "express": "^4.21.2",
+    "lodash": "^4.18.1",
+    "node-html-markdown": "^2.0.0",
+    "node-html-parser": "^7.1.0",
+    "sanitize-filename": "^1.6.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
