@@ -13,49 +13,13 @@ const API = (function() {
    * @returns {Promise} 响应数据
    */
   async function request(endpoint, options = {}) {
-    let url = BASE_URL + endpoint;
+    const url = BASE_URL + endpoint;
     const headers = {
       'Content-Type': 'application/json',
       ...options.headers
     };
 
-    // 获取认证信息
-    const cachedToken = StateManager?.getState?.('auth.token');
-    const cachedNoteStoreUrl = StateManager?.getState?.('auth.noteStoreUrl');
-
-    // 将认证信息从 headers 移到请求体或查询参数中
-    // 避免 HTTP Headers 编码问题（headers 必须只包含 ISO-8859-1 字符）
-    // 注意：传入参数优先级高于缓存
-    if (cachedToken) {
-      if (options.method === 'POST' || options.method === 'PUT' || options.method === 'PATCH') {
-        // 对于 POST/PUT/PATCH 请求，将认证信息放在请求体中
-        let body = options.body;
-        if (typeof body === 'string') {
-          body = JSON.parse(body);
-        }
-        body = body || {};
-        // 传入参数优先，只有没传才用缓存
-        if (!body.token) {
-          body.token = cachedToken;
-        }
-        if (!body.noteStoreUrl) {
-          body.noteStoreUrl = cachedNoteStoreUrl;
-        }
-        options.body = JSON.stringify(body);
-      } else {
-        // 对于 GET 请求，将认证信息放在查询参数中
-        const urlObj = new URL(url, window.location.origin);
-        // 检查 URL 是否已有参数
-        if (!urlObj.searchParams.has('token')) {
-          urlObj.searchParams.set('token', cachedToken);
-        }
-        if (cachedNoteStoreUrl && !urlObj.searchParams.has('noteStoreUrl')) {
-          urlObj.searchParams.set('noteStoreUrl', cachedNoteStoreUrl);
-        }
-        url = urlObj.pathname + urlObj.search;
-      }
-    }
-
+    // 凭证由服务端从本地 config.json 读取，前端不保存也不回传 Token
     try {
       const response = await fetch(url, { ...options, headers });
 
@@ -138,10 +102,6 @@ const API = (function() {
       // 下载导出文件（指定格式）
       downloadByTask: (taskId, format = 'markdown') => {
         const params = new URLSearchParams({ format });
-        const cachedToken = StateManager?.getState?.('auth.token');
-        const cachedNoteStoreUrl = StateManager?.getState?.('auth.noteStoreUrl');
-        if (cachedToken) params.set('token', cachedToken);
-        if (cachedNoteStoreUrl) params.set('noteStoreUrl', cachedNoteStoreUrl);
         window.location.href = `${BASE_URL}/export/download/${taskId}?${params.toString()}`;
       },
       // 恢复导出任务

@@ -797,6 +797,13 @@ input[type="checkbox"] {
   box-shadow: 0 0 0 3px rgba(15, 159, 110, 0.12);
 }
 
+.form-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
 .input-with-toggle {
   display: flex;
   gap: 6px;

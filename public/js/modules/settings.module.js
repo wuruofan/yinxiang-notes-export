@@ -63,8 +63,9 @@ const SettingsModule = (function() {
     if (!elements.settingsConfigContent) return;
 
     const hasConfig = config?.hasConfig || false;
-    const tokenConfigured = !!(config?.token);
+    const tokenConfigured = !!(config?.hasToken || config?.token);
     const noteStoreUrlConfigured = !!(config?.noteStoreUrl);
+    const tokenPlaceholder = tokenConfigured ? '已保存（留空则不修改）' : '粘贴您的 Developer Token';
 
     let html = '';
 
@@ -80,9 +81,10 @@ const SettingsModule = (function() {
               <input
                 type="${showToken ? 'text' : 'password'}"
                 id="settingsToken"
-                placeholder="粘贴您的 Developer Token"
+                placeholder="${tokenPlaceholder}"
                 class="form-control"
-                value="${hasConfig ? escapeAttr(config.token || '') : ''}"
+                autocomplete="off"
+                value=""
               >
               <button type="button" id="settingsToggleToken" class="toggle-btn" title="显示/隐藏">
                 ${showToken ? '🙈' : '👁'}
@@ -99,6 +101,7 @@ const SettingsModule = (function() {
               class="form-control"
               value="${hasConfig ? escapeAttr(config.noteStoreUrl || '') : ''}"
             >
+            ${tokenConfigured ? '<p class="form-hint">Token 已保存在本机 config.json，页面不会回显；只有更换 Token 时才需要重新填写。</p>' : ''}
           </div>
 
           <div class="form-actions" style="justify-content: flex-start; gap: 8px; align-items: center;">
@@ -173,8 +176,9 @@ const SettingsModule = (function() {
 
     const token = tokenInput?.value?.trim() || '';
     const noteStoreUrl = noteStoreUrlInput?.value?.trim() || '';
+    const hasSavedConfig = !!(config?.hasConfig || config?.hasToken);
 
-    if (!token || !noteStoreUrl) {
+    if ((!token && !hasSavedConfig) || !noteStoreUrl) {
       showAuthStatus('请填写 Token 和 NoteStore URL', 'error');
       return;
     }
@@ -189,13 +193,18 @@ const SettingsModule = (function() {
       await API.auth.updateConfig(token, noteStoreUrl);
       showAuthStatus('✅ 配置已保存', 'success');
 
-      // 更新本地缓存
-      config = { token, noteStoreUrl, hasConfig: true };
+      // 更新本地状态（不保存 Token 明文）
+      config = { ...(config || {}), token: '', hasToken: true, noteStoreUrl, hasConfig: true };
+      if (tokenInput) {
+        tokenInput.value = '';
+        tokenInput.placeholder = '已保存（留空则不修改）';
+      }
 
-      // 更新 StateManager 缓存（供后续 API 使用）
+      // 更新 StateManager（供界面展示，Token 由服务端使用）
       if (StateManager) {
-        StateManager.setState('auth.token', token);
+        StateManager.setState('auth.token', '');
         StateManager.setState('auth.noteStoreUrl', noteStoreUrl);
+        StateManager.setState('auth.authenticated', true);
         StateManager.saveState();
       }
     } catch (err) {
@@ -236,8 +245,9 @@ const SettingsModule = (function() {
 
     const token = tokenInput?.value?.trim() || '';
     const noteStoreUrl = noteStoreUrlInput?.value?.trim() || '';
+    const hasSavedConfig = !!(config?.hasConfig || config?.hasToken);
 
-    if (!token || !noteStoreUrl) {
+    if ((!token && !hasSavedConfig) || !noteStoreUrl) {
       showAuthStatus('请填写 Token 和 NoteStore URL', 'error');
       return;
     }
@@ -251,13 +261,18 @@ const SettingsModule = (function() {
     try {
       const data = await API.auth.verify(token, noteStoreUrl);
 
-      // 更新状态
+      // 更新状态（Token 由服务端保存，前端不留存明文）
       if (StateManager) {
-        StateManager.setState('auth.token', token);
+        StateManager.setState('auth.token', '');
         StateManager.setState('auth.noteStoreUrl', noteStoreUrl);
         StateManager.setState('auth.authenticated', true);
         StateManager.setState('auth.user', data.data.user);
         StateManager.saveState();
+      }
+      config = { ...(config || {}), token: '', hasToken: true, noteStoreUrl, hasConfig: true };
+      if (tokenInput) {
+        tokenInput.value = '';
+        tokenInput.placeholder = '已保存（留空则不修改）';
       }
 
       showAuthStatus(`✅ 验证成功，欢迎 ${data.data.user.name || data.data.user.username}`, 'success');
@@ -306,7 +321,7 @@ const SettingsModule = (function() {
 
       // 自动设置认证状态
       if (typeof StateManager !== 'undefined' && config) {
-        StateManager.setState('auth.token', config.token);
+        StateManager.setState('auth.token', '');
         StateManager.setState('auth.noteStoreUrl', config.noteStoreUrl);
         StateManager.setState('auth.authenticated', true);
 

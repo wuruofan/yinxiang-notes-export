@@ -10,6 +10,7 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const http = require('http');
 const net = require('net');
 const os = require('os');
 const path = require('path');
@@ -383,6 +384,50 @@ async function main() {
 
       const progress = await api.getJson(`/api/export/progress/${secondTaskId}`);
       assert.strictEqual(progress.status, 404);
+    });
+
+    await check('配置接口不回传明文 Token，且未传凭证时回退到本地配置', async () => {
+      const secret = 'secret-token-verify-only';
+      const save = await fetch(`${baseUrl}/api/auth/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: secret, noteStoreUrl: NOTE_STORE_URL })
+      });
+      assert.strictEqual(save.status, 200, await save.text());
+
+      const res = await fetch(`${baseUrl}/api/auth/config`);
+      const body = await res.json();
+      assert.strictEqual(body.data.hasConfig, true);
+      assert.strictEqual(body.data.hasToken, true);
+      assert.strictEqual(body.data.token, '', '不应回传明文 Token');
+      assert.ok(!JSON.stringify(body).includes(secret), '响应中不应出现 Token 明文');
+
+      // 不携带任何凭证访问受保护接口，服务端应使用 config.json 中保存的凭证
+      const tasks = await fetch(`${baseUrl}/api/export/tasks`);
+      assert.strictEqual(tasks.status, 200, `未传凭证时应回退本地配置，实际 ${tasks.status}`);
+    });
+
+    await check('拒绝外部来源的 CORS 与非本机 Host 访问', async () => {
+      const evil = await fetch(`${baseUrl}/api/auth/config`, { headers: { Origin: 'https://evil.example' } });
+      assert.strictEqual(evil.headers.get('access-control-allow-origin'), null, '不应向外部 Origin 放行 CORS');
+      const localOrigin = `http://localhost:${port}`;
+      const local = await fetch(`${baseUrl}/api/auth/config`, { headers: { Origin: localOrigin } });
+      assert.ok(local.headers.get('access-control-allow-origin'), '本机来源应正常放行');
+
+      const status = await new Promise((resolve, reject) => {
+        const req = http.request({
+          host: '127.0.0.1',
+          port,
+          path: '/api/auth/config',
+          headers: { Host: 'evil.example' }
+        }, r => {
+          r.resume();
+          resolve(r.statusCode);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      assert.strictEqual(status, 403, '非本机 Host（DNS rebinding）应被拒绝');
     });
   } finally {
     child.kill('SIGTERM');

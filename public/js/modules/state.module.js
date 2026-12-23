@@ -141,8 +141,8 @@ const StateManager = (function() {
   function saveState() {
     try {
       const toSave = {
+        // 凭证保存在服务端 config.json，不写入浏览器 localStorage
         auth: {
-          token: state.auth.token,
           noteStoreUrl: state.auth.noteStoreUrl
         },
         ui: {
@@ -164,9 +164,10 @@ const StateManager = (function() {
       if (saved) {
         const parsed = JSON.parse(saved);
 
-        // 合并保存的状态
+        // 合并保存的状态（忽略历史版本可能保存的 token）
         if (parsed.auth) {
-          Object.assign(state.auth, parsed.auth);
+          const { token: _legacyToken, ...restAuth } = parsed.auth;
+          Object.assign(state.auth, restAuth);
         }
         if (parsed.ui) {
           Object.assign(state.ui, parsed.ui);

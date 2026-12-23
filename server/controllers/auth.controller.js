@@ -15,7 +15,16 @@ class AuthController {
    */
   async verifyToken(req, res, next) {
     try {
-      const { token, noteStoreUrl } = req.body;
+      const { token: inputToken, noteStoreUrl: inputNoteStoreUrl } = req.body || {};
+
+      // 未重新填写 Token 时，使用本地已保存的配置进行验证
+      let token = (inputToken || '').trim();
+      let noteStoreUrl = (inputNoteStoreUrl || '').trim();
+      if (!token || !noteStoreUrl) {
+        const existing = await configService.get();
+        token = token || existing.token || '';
+        noteStoreUrl = noteStoreUrl || existing.noteStoreUrl || '';
+      }
 
       // 验证参数
       if (!token || !noteStoreUrl) {
@@ -71,11 +80,14 @@ class AuthController {
   async getConfig(req, res) {
     try {
       const config = await configService.get();
-      const hasConfig = !!config.token && !!config.noteStoreUrl;
+      const hasToken = !!config.token;
+      const hasConfig = hasToken && !!config.noteStoreUrl;
 
+      // 不向任何客户端回传明文 Token；前端只关心是否已配置
       return success(res, {
         hasConfig,
-        token: config.token || '',
+        hasToken,
+        token: '',
         noteStoreUrl: config.noteStoreUrl || '',
         updatedAt: config.updatedAt
       });
@@ -91,7 +103,16 @@ class AuthController {
    */
   async updateConfig(req, res) {
     try {
-      const { token, noteStoreUrl } = req.body;
+      const { token: inputToken, noteStoreUrl: inputNoteStoreUrl } = req.body || {};
+
+      // Token 留空表示沿用已保存的 Token（只修改 NoteStore URL 时不必重新粘贴）
+      let token = (inputToken || '').trim();
+      let noteStoreUrl = (inputNoteStoreUrl || '').trim();
+      if (!token || !noteStoreUrl) {
+        const existing = await configService.get();
+        token = token || existing.token || '';
+        noteStoreUrl = noteStoreUrl || existing.noteStoreUrl || '';
+      }
 
       if (!token || !noteStoreUrl) {
         return error(res, '请提供 Token 和 NoteStore URL', 400);
@@ -101,6 +122,8 @@ class AuthController {
       logger.info('Config updated via API');
 
       return success(res, {
+        hasConfig: true,
+        hasToken: true,
         updatedAt: new Date().toISOString()
       }, '配置已更新');
     } catch (err) {

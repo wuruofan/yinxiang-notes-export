@@ -10,6 +10,11 @@ const path = require('path');
 const configService = require('./config/config-service');
 const config = configService.loadSync();
 const PORT = process.env.PORT || config.port || 3000;
+// 默认只监听本机回环地址，避免把含 Token 的本地服务暴露到局域网/公网
+const HOST = process.env.HOST || '127.0.0.1';
+// 显式允许远程访问（例如容器内运行或自建内网服务）时才放开 Host 白名单
+const ALLOW_REMOTE = process.env.ALLOW_REMOTE === '1';
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // 加载其他配置
 const appConfig = require('./config/app.config');
@@ -21,8 +26,34 @@ const app = express();
 
 // ==================== 中间件配置 ====================
 
-// CORS 跨域支持
-app.use(cors());
+app.disable('x-powered-by');
+
+// 仅允许本机 Host 访问，防止 DNS rebinding / 局域网越权访问
+app.use((req, res, next) => {
+  if (ALLOW_REMOTE) return next();
+  const rawHost = String(req.headers.host || '').toLowerCase();
+  const hostname = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0];
+  if (!LOCAL_HOSTNAMES.has(hostname)) {
+    return res.status(403).json({ success: false, message: '仅允许通过本机地址访问' });
+  }
+  next();
+});
+
+// CORS 跨域支持：只放行本机来源，拒绝外部网页跨站读取本地接口
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true); // 同源请求或 curl 等无 Origin 请求
+    try {
+      const { protocol, hostname } = new URL(origin);
+      if ((protocol === 'http:' || protocol === 'https:') && LOCAL_HOSTNAMES.has(hostname.toLowerCase())) {
+        return callback(null, true);
+      }
+    } catch (_) {
+      // 无法解析的 Origin 一律拒绝
+    }
+    return callback(null, false);
+  }
+}));
 
 // JSON 解析
 app.use(express.json());
@@ -66,10 +97,13 @@ if (appConfig.features.useSqliteStorage) {
   logger.info('SQLite storage service initialized');
 }
 
-app.listen(PORT, () => {
+const displayHost = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
+app.listen(PORT, HOST, () => {
   logger.info(`印象笔记导出工具已启动`, {
-    url: `http://localhost:${PORT}`,
+    url: `http://${displayHost}:${PORT}`,
+    host: HOST,
     port: PORT,
+    allowRemote: ALLOW_REMOTE,
     nodeEnv: process.env.NODE_ENV || 'development',
     logLevel: appConfig.logging.level
   });
