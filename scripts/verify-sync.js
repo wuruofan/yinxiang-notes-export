@@ -11,11 +11,18 @@
  */
 
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
-// 避免 logger 输出干扰
+// 避免 logger 输出干扰，并用临时 SQLite 隔离同步落库测试
 process.env.LOG_LEVEL = 'error';
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yx-verify-sync-'));
+process.env.STORAGE_DB_PATH = path.join(tmpDir, 'storage.db');
 
 const EvernoteService = require('../server/services/evernote');
+const storageService = require('../server/services/storage.service');
+const syncController = require('../server/controllers/sync.controller');
 
 let passed = 0;
 let failed = 0;
@@ -155,6 +162,66 @@ function makeSyncChunk({ highUsn, updateCount, notes = [], notebooks = [] }) {
     const result = await svc.getAllSyncData();
     assert.deepStrictEqual(result.notes.map(n => n.guid), ['active-1']);
     assert.strictEqual(result.deletedCount, 1);
+  });
+
+  await check('全量同步快照：已彻底删除（expunged）的笔记本与笔记被停用', async () => {
+    storageService.init();
+    const auth = { token: 'fake-token', noteStoreUrl: 'https://app.yinxiang.com/shard/s1/notestore' };
+    const makeRes = () => ({
+      statusCode: 200,
+      payload: null,
+      status(code) { this.statusCode = code; return this; },
+      json(payload) { this.payload = payload; return payload; }
+    });
+    const runSync = async (snapshot) => {
+      const original = EvernoteService.prototype.getAllSyncData;
+      EvernoteService.prototype.getAllSyncData = async () => snapshot;
+      try {
+        const res = makeRes();
+        let nextErr = null;
+        await syncController.getMetadata(
+          { body: { afterUsn: 0 }, auth },
+          res,
+          (err) => { nextErr = err; }
+        );
+        assert.strictEqual(nextErr, null, `同步不应报错: ${nextErr && nextErr.message}`);
+        assert.strictEqual(res.statusCode, 200);
+        assert.strictEqual(res.payload.success, true);
+      } finally {
+        EvernoteService.prototype.getAllSyncData = original;
+      }
+    };
+
+    await runSync({
+      usn: 10,
+      notebooks: [
+        { guid: 'nb-keep', name: '保留笔记本', stack: null, serviceUpdated: null },
+        { guid: 'nb-expunged', name: '已彻底删除笔记本', stack: null, serviceUpdated: null }
+      ],
+      notes: [
+        { guid: 'n-keep', title: '保留笔记', notebookGuid: 'nb-keep', created: 1, updated: 2 },
+        { guid: 'n-expunged', title: '已彻底删除笔记', notebookGuid: 'nb-keep', created: 1, updated: 2 }
+      ],
+      deletedCount: 0
+    });
+    assert.deepStrictEqual(storageService.getActiveNotebooks().map(nb => nb.guid).sort(), ['nb-expunged', 'nb-keep']);
+    assert.deepStrictEqual(storageService.getAllActiveNotes().map(n => n.guid).sort(), ['n-expunged', 'n-keep']);
+
+    // 第二次同步快照里不再出现：模拟在服务端被彻底删除
+    await runSync({
+      usn: 20,
+      notebooks: [{ guid: 'nb-keep', name: '保留笔记本', stack: null, serviceUpdated: null }],
+      notes: [{ guid: 'n-keep', title: '保留笔记', notebookGuid: 'nb-keep', created: 1, updated: 2 }],
+      deletedCount: 0
+    });
+    assert.deepStrictEqual(storageService.getActiveNotebooks().map(nb => nb.guid), ['nb-keep']);
+    assert.deepStrictEqual(storageService.getAllActiveNotes().map(n => n.guid), ['n-keep']);
+    // 旧记录保留在库里但标记为非活跃，而不是丢数据
+    assert.strictEqual(storageService.getNotebookByGuid('nb-expunged').is_active, 0);
+    assert.strictEqual(storageService.getNoteByGuid('n-expunged').is_active, 0);
+
+    storageService.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   console.log(`\n共 ${passed} 项通过${failed ? `，${failed} 项失败` : ''}`);

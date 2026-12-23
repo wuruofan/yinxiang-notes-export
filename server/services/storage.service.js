@@ -215,6 +215,19 @@ function upsertNotebooks(notebooks) {
 }
 
 /**
+ * 全量同步写入笔记本：先停用所有旧记录，再写入本次同步到的笔记本
+ * 同步块不返回已彻底删除（expunged）的笔记本，全量快照里消失的即视为删除
+ * @param {Array} notebooks - 本次全量同步返回的笔记本数组
+ */
+function replaceActiveNotebooks(notebooks) {
+  const run = db.transaction((items) => {
+    deactivateAllNotebooks();
+    upsertNotebooks(items);
+  });
+  run(notebooks);
+}
+
+/**
  * 获取所有活跃笔记本
  * @returns {Array} 笔记本数组
  */
@@ -609,6 +622,7 @@ module.exports = {
   getAllConfig,
   // Notebooks
   upsertNotebooks,
+  replaceActiveNotebooks,
   getActiveNotebooks,
   getNotebookByGuid,
   deactivateNotebook,

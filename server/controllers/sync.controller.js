@@ -67,8 +67,9 @@ class SyncController {
       // 写入 SQLite（如果启用）
       if (config.features.useSqliteStorage) {
         try {
-          storageService.upsertNotebooks(syncData.notebooks);
-          // 每次同步都是全量拉取，先停用旧记录可清掉回收站/已删除/测试残留
+          // 每次同步都是全量快照：先停用旧记录，再写入本次返回的活跃数据。
+          // 回收站笔记（deleted）与已彻底删除（expunged）的笔记/笔记本都不在快照里，会被置为非活跃。
+          storageService.replaceActiveNotebooks(syncData.notebooks);
           storageService.replaceActiveNotes(syncData.notes);
           storageService.setConfig('USN', syncData.usn.toString());
           storageService.setConfig('last_sync_at', new Date().toISOString());

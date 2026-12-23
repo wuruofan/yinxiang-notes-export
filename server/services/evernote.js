@@ -122,6 +122,8 @@ class EvernoteService {
     filter.includeNotebooks = true;
     filter.includeNotes = true;
     filter.includeNoteResources = false;
+    // 每次同步都从 USN 0 全量拉取当前快照，已彻底删除（expunged）的对象不会出现在 notes/notebooks 里，
+    // 无须再单独拉 expunged 列表；本地用 replaceActiveNotes / replaceActiveNotebooks 清掉旧记录
     filter.includeExpunged = false;
 
     return await noteStore.getFilteredSyncChunk(afterUSN, maxEntries, filter);

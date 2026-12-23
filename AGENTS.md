@@ -20,12 +20,12 @@ npm start                # 启动服务（默认 http://localhost:3000）
 npm run dev              # nodemon 开发模式
 
 npm run verify:p0        # 存储 / 缓存 / 时间戳等关键修复回归
-npm run verify:sync      # 同步逻辑（含回收站过滤）
+npm run verify:sync      # 同步逻辑（含回收站过滤与 expunged 快照清理）
 npm run verify:markdown  # Markdown 转换与导出
 npm run verify:e2e       # 端到端：真实 Express 子进程 + mock SDK + ENEX DTD 校验
 ```
 
-提交前必须跑通四套 `verify:*`（当前基线：6 / 5 / 4 / 12 项）。项目没有单元测试框架，新增行为优先补到对应验证脚本。
+提交前必须跑通四套 `verify:*`（当前基线：6 / 6 / 4 / 12 项）。项目没有单元测试框架，新增行为优先补到对应验证脚本。
 
 ## 目录导览
 
@@ -67,7 +67,7 @@ docs/
 ## 关键约定与不变量
 
 1. **凭证安全**：`config.json`、`cache/`、`.workbuddy/` 已加入 `.gitignore`。不要把真实 Token / NoteStore URL / 真实笔记标题写入代码、测试、文档或截图。测试与脚本必须通过 `CONFIG_PATH`、`STORAGE_DB_PATH`、`PORT` 环境变量隔离，不要读写真实配置或真实数据库。
-2. **同步语义**：`getFilteredSyncChunk` 按 `chunkHighUSN` 翻页至 `updateCount`，不允许固定循环上限截断；带 `deleted` 时间戳的回收站笔记必须过滤，全量同步用 `storageService.replaceActiveNotes` 在一个事务内停用旧记录后写入活跃笔记。
+2. **同步语义**：`getFilteredSyncChunk` 按 `chunkHighUSN` 翻页至 `updateCount`，不允许固定循环上限截断；带 `deleted` 时间戳的回收站笔记必须过滤。每次同步都是 USN 0 全量快照，已彻底删除（expunged）的笔记与笔记本不会出现在结果中，写入 SQLite 时必须分别通过 `storageService.replaceActiveNotebooks` / `replaceActiveNotes` 在一个事务内停用旧记录后写入活跃数据（不单独拉取 `expunged` 列表）。
 3. **ENEX 规范**：只输出 DTD 允许的元素（无 `<guid>` / `<hash>` / `<attributes>` 等），时间戳用 UTC `YYYYMMDDTHHMMSSZ`，资源元数据放 `<resource-attributes><file-name>`，宽高为 0 时不输出。
 4. **导出产物**：目录为 `cache/exports/{taskId}/markdown/{笔记本}/{标题}.md` 与 `cache/exports/{taskId}/enex/`；资源放各笔记本的 `assets/`；重名笔记加 ` (2)`，重名资源加 8 位 hash 前缀，保留原始附件扩展名。
 5. **API 兼容**：`startExport` 对 SQLite 中缺失的笔记本/笔记逐项回退 API；缓存命中需 ENML 与资源同时存在。旧接口（`/api/export/note/:guid` 等）保留但前端只走 `/api/export/start`。
