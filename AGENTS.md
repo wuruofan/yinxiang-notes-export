@@ -10,7 +10,8 @@
 - **认证**：印象笔记 Developer Token + NoteStore URL，保存在根目录 `config.json`（已忽略，含真实凭证）
 - **输入**：印象笔记 Web API（`evernote` SDK，`china: true`）
 - **输出**：每个导出任务同时产出 **Markdown**（核心产物，标准相对链接 / Obsidian 双链两种风格）与 **ENEX**（符合官方 DTD），打包为 ZIP 供下载
-- **仓库**：`github.com/wuruofan/yinxiang-notes-export`（当前为 private）
+- **仓库**：`github.com/wuruofan/yinxiang-notes-export`（公开仓库，MIT 协议）
+- **定位**：仅面向本机使用的工具，README 明确提示「请勿公开部署」
 
 ## 常用命令
 
@@ -24,7 +25,7 @@ npm run verify:markdown  # Markdown 转换与导出
 npm run verify:e2e       # 端到端：真实 Express 子进程 + mock SDK + ENEX DTD 校验
 ```
 
-提交前必须跑通四套 `verify:*`（当前基线：6 / 5 / 4 / 10 项）。项目没有单元测试框架，新增行为优先补到对应验证脚本。
+提交前必须跑通四套 `verify:*`（当前基线：6 / 5 / 4 / 12 项）。项目没有单元测试框架，新增行为优先补到对应验证脚本。
 
 ## 目录导览
 
@@ -60,7 +61,7 @@ scripts/                      # 验证脚本与 fixtures（真实 ENEX/ENML DTD�
 docs/
 ├── screenshots/              # README 界面预览（当前由演示数据生成，非真实笔记）
 ├── assets/                   # 设计素材（如 favicon.miora 画布源文件）
-└── CHANGES.md 等            # 旧实现的历史文档，内容已过期，勿作为当前实现依据
+└── archive/                  # 2026-04 旧实现设计文档归档，已过期，勿作为当前实现依据
 ```
 
 ## 关键约定与不变量
@@ -70,7 +71,7 @@ docs/
 3. **ENEX 规范**：只输出 DTD 允许的元素（无 `<guid>` / `<hash>` / `<attributes>` 等），时间戳用 UTC `YYYYMMDDTHHMMSSZ`，资源元数据放 `<resource-attributes><file-name>`，宽高为 0 时不输出。
 4. **导出产物**：目录为 `cache/exports/{taskId}/markdown/{笔记本}/{标题}.md` 与 `cache/exports/{taskId}/enex/`；资源放各笔记本的 `assets/`；重名笔记加 ` (2)`，重名资源加 8 位 hash 前缀，保留原始附件扩展名。
 5. **API 兼容**：`startExport` 对 SQLite 中缺失的笔记本/笔记逐项回退 API；缓存命中需 ENML 与资源同时存在。旧接口（`/api/export/note/:guid` 等）保留但前端只走 `/api/export/start`。
-6. **鉴权**：除 `/api/auth/*`、`/api/health` 外，接口通过 `X-Evernote-Token` / `X-Evernote-NoteStore-URL` 请求头（或 query 参数）校验。
+6. **鉴权与安全边界**：除 `/api/auth/*`、`/api/health` 外，接口通过 `X-Evernote-Token` / `X-Evernote-NoteStore-URL` 请求头（或 query 参数）校验，未传时回退到服务端 `config.json`。默认只监听 `127.0.0.1`，拒绝非本机 Host 与外部 Origin 的 CORS 请求；`GET /api/auth/config` 绝不回传明文 Token，前端不保存 Token（不写 localStorage、不拼到 URL），凭证只在服务端使用。`HOST` / `ALLOW_REMOTE=1` 仅用于用户显式远程场景，不作为默认放宽依据。
 7. **前端**：原生 JS 模块挂在全局对象上（`StateManager`、`UIModule`、`API`、`ExportModule` 等），按 `index.html` 中的 `<script>` 顺序加载；列表用事件委托，渲染时保留滚动位置；普通提示与进度卡片统一堆叠在右下角 `#toastContainer`。
 8. **图标/素材**：站点图标唯一来源是 `public/favicon.svg`，顶栏 `brand-mark` 使用同一图形；设计画布文件放 `docs/assets/`，README 直接引用 `public/favicon.svg` 展示，界面截图放 `docs/screenshots/`。
 

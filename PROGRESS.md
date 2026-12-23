@@ -1,10 +1,10 @@
 # 开发进度追踪
 
-**最后更新：** 2026-12-22
+**最后更新：** 2026-12-23
 
 ## 当前状态
 
-核心功能已完成：全量同步（含回收站过滤）、Markdown / ENEX 双格式导出、导出记录与前端界面重构。仓库已重置为全新历史，工程可独立运行。
+核心功能已完成：全量同步（含回收站过滤）、Markdown / ENEX 双格式导出、导出记录与前端界面重构。仓库已重置为全新历史并整理为可公开（MIT），旧设计文档归档到 `docs/archive/`；本地服务安全边界已收紧（仅本机访问、不回传明文 Token）。
 
 ## 已完成
 
@@ -18,6 +18,8 @@
 - [x] ENEX 导出（`enex-exporter.js`）：通过官方 ENEX DTD 校验，UTC 时间戳
 - [x] 接口：`GET /api/sync/cached`、`GET /api/export/tasks`、`DELETE /api/export/task/:taskId`
 - [x] 测试隔离：`CONFIG_PATH` / `STORAGE_DB_PATH` / `PORT` 环境变量
+- [x] 本地安全边界：默认仅监听 `127.0.0.1`，拒绝非本机 Host 与外部 Origin CORS；`GET /api/auth/config` 不回传明文 Token，前端不保存 Token，未传凭证时服务端回退 `config.json`
+- [x] 依赖漏洞修复（`npm audit fix`，清零 critical；剩余 10 条需破坏性大版本升级，暂缓）
 
 ### 前端
 - [x] 重写 `index.html` / `style.css` / `export.module.js`：双卡片导出布局、按 stack 分组、搜索、半选状态、底部固定操作栏
@@ -30,15 +32,16 @@
 - [x] `npm run verify:p0`（6 项）
 - [x] `npm run verify:sync`（5 项）
 - [x] `npm run verify:markdown`（4 项）
-- [x] `npm run verify:e2e`（10 项，真实 Express + mock SDK + DTD 校验）
+- [x] `npm run verify:e2e`（12 项，真实 Express + mock SDK + DTD 校验 + 安全边界）
 - [x] 真实账号验证：全量 3849 条 = 活跃 3585 + 回收站 264
+- [x] 前端回归（无头浏览器 6 项）：无前端 Token 时可加载缓存 / 导出记录 / 设置页不回显 Token
 
 ## 待办（P1，待决定）
 
 - [ ] 标签同步与导出（`SyncChunkFilter.includeTags` + ENEX `<tag>` + frontmatter `tags`）
 - [ ] `note-attributes`（如 `sourceURL`）是否写入 frontmatter
 - [ ] 同步处理 `expunged`（彻底删除）记录
-- [ ] `/api/auth/config` 鉴权、服务监听地址限制
+- [ ] 剩余依赖告警（`node-html-parser` / `archiver` 及其传递依赖，需评估大版本升级）
 - [ ] 将导出产物实际导入目标笔记软件做人工验证（ima 对 `assets/` 相对路径的支持）
 - [ ] 重新生成 Developer Token（历史聊天记录中出现过旧 Token）
 

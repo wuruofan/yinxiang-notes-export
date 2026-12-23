@@ -6,6 +6,8 @@
 
 一款**带可视化选择界面**的印象笔记（Yinxiang / Evernote 中国区）导出工具：在浏览器里按笔记本浏览、搜索并勾选，**只导出你指定的笔记**，输出标准 Markdown（可选 Obsidian 双链）与 ENEX，图片和附件自动本地化，可直接导入 Obsidian、Joplin、ima 等笔记软件。
 
+> ⚠️ **建议仅在本机使用，请勿公开部署**到公网或可被他人访问的服务器。本服务会读取并调用你保存在 `config.json` 中的印象笔记 Developer Token，默认只监听 `127.0.0.1` 并拒绝非本机请求；如需远程访问请自行评估风险。
+
 ## 界面预览
 
 **导出界面**：左侧按笔记本组浏览并勾选笔记本，右侧勾选具体笔记，底部选择链接格式并导出。
@@ -53,7 +55,7 @@ npm install
 
 ### 3. 配置
 
-配置保存在项目根目录的 `config.json` 文件中（已加入 `.gitignore`）。
+配置保存在项目根目录的 `config.json` 文件中（已加入 `.gitignore`）。Token 只保存在服务端本地，页面不会回显；保存后在设置页 Token 留空即表示沿用已保存的值。
 
 **方式一：WebUI 配置（推荐）**
 
@@ -159,9 +161,9 @@ X-Evernote-NoteStore-URL: your_notestore_url
 
 | 接口 | 方法 | 描述 |
 |------|------|------|
-| `/api/auth/verify` | POST | 验证 Token（验证成功自动保存配置） |
-| `/api/auth/config` | GET | 获取服务器配置 |
-| `/api/auth/config` | POST | 更新配置（写入 `config.json`） |
+| `/api/auth/verify` | POST | 验证 Token（验证成功自动保存配置；Token 留空时使用已保存配置） |
+| `/api/auth/config` | GET | 获取配置状态（不回传明文 Token） |
+| `/api/auth/config` | POST | 更新配置（写入 `config.json`；Token 留空时保留原值） |
 
 ### 同步接口
 
@@ -248,7 +250,7 @@ scripts/                  # 验证脚本与 fixtures（ENEX/ENML DTD、mock SDK�
 docs/
 ├── assets/favicon.miora   # 图标画布源文件
 ├── screenshots/           # README 界面预览
-└── ...                    # 旧实现设计文档（历史遗留）
+└── archive/               # 旧实现设计文档归档（已过期，仅供参考）
 ```
 
 ## 环境变量
@@ -256,6 +258,8 @@ docs/
 | 变量 | 说明 |
 |------|------|
 | `PORT` | 服务端口，默认读取 `config.json` 中的 `port` 或 3000 |
+| `HOST` | 监听地址，默认 `127.0.0.1`（仅本机） |
+| `ALLOW_REMOTE` | 设为 `1` 时跳过本机 Host 白名单校验（仅在你明确要远程访问时使用） |
 | `LOG_LEVEL` | 日志级别，默认 `info` |
 | `CONFIG_PATH` | 配置文件路径覆盖（测试隔离用） |
 | `STORAGE_DB_PATH` | SQLite 数据库路径覆盖（测试隔离用） |
@@ -297,11 +301,13 @@ docs/
 
 ## 安全说明
 
-- Token 仅在本地使用，不会上传到外部服务器
-- Token 保存在 `config.json`（已加入 `.gitignore`）
+- **建议仅本机使用，请勿公开部署到公网或他人可访问的服务器**
+- 服务默认只监听 `127.0.0.1`，只允许 `localhost` / `127.0.0.1` / `[::1]` 访问，并拒绝外部来源的跨站请求
+- Token 仅在本地使用，不会上传到外部服务器；接口不回传明文 Token，也不会保存在浏览器 localStorage 或 URL 中
+- Token 保存在 `config.json`（已加入 `.gitignore`），请勿提交或分享该文件
 - 建议使用完毕后撤销 Developer Token
 - 导出产物与缓存保存在本地 `cache/` 目录
 
 ## License
 
-MIT
+[MIT](LICENSE)
