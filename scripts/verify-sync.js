@@ -39,7 +39,7 @@ function makeSyncChunk({ highUsn, updateCount, notes = [], notebooks = [] }) {
 (async () => {
   console.log('\n同步与认证修复验证\n');
 
-  const svc = new EvernoteService('fake-token', 'https://app.yinxiang.com/shard/s65/notestore');
+  const svc = new EvernoteService('fake-token', 'https://app.yinxiang.com/shard/s1/notestore');
 
   await check('getEndpoint 不再产生双斜杠（出站要求：https://app.yinxiang.com/edam/user）', () => {
     assert.strictEqual(svc.client.getEndpoint('/edam/user'), 'https://app.yinxiang.com/edam/user');

@@ -1,7 +1,7 @@
 {
   "name": "yinxiang-notes-export",
   "version": "1.0.0",
-  "description": "印象笔记导出工具 - 将笔记导出为 Markdown 格式",
+  "description": "印象笔记逃跑计划 - 带可视化选择界面的印象笔记导出工具，只导出指定笔记为 Markdown / ENEX",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -17,7 +17,7 @@
     "markdown",
     "export"
   ],
-  "author": "",
+  "author": "wuruofan",
   "license": "MIT",
   "dependencies": {
     "archiver": "^7.0.1",
@@ -38,5 +38,13 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wuruofan/yinxiang-notes-export.git"
+  },
+  "homepage": "https://github.com/wuruofan/yinxiang-notes-export#readme",
+  "bugs": {
+    "url": "https://github.com/wuruofan/yinxiang-notes-export/issues"
   }
 }
