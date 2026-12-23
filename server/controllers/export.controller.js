@@ -4,7 +4,6 @@
  */
 
 const path = require('path');
-const archiver = require('archiver');
 const fs = require('fs').promises;
 const EvernoteService = require('../services/evernote');
 const Converter = require('../services/converter');
@@ -48,6 +47,15 @@ function generateMarkdown(note, content) {
 }
 
 class ExportController {
+  /**
+   * archiver 8 为 ESM 且只导出类，动态加载并按需缓存 ZipArchive
+   */
+  static loadZipArchive() {
+    if (!ExportController._zipArchivePromise) {
+      ExportController._zipArchivePromise = import('archiver').then(m => m.ZipArchive);
+    }
+    return ExportController._zipArchivePromise;
+  }
   constructor() {
     // 初始化任务队列
     this.queue = new QueueService({
@@ -456,7 +464,8 @@ class ExportController {
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(zipName)}"`);
 
-      const archive = archiver('zip', { zlib: { level: 9 } });
+      const ZipArchive = await ExportController.loadZipArchive();
+      const archive = new ZipArchive({ zlib: { level: 9 } });
       archive.pipe(res);
       archive.directory(fullPath, path.basename(fullPath));
       await archive.finalize();
@@ -1335,7 +1344,8 @@ class ExportController {
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(zipName)}"`);
 
     // 创建 ZIP 流（使用 rootName 作为目录前缀，让 ZIP 结构更清晰）
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const ZipArchive = await ExportController.loadZipArchive();
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     archive.pipe(res);
     archive.directory(dirPath, rootName);
     await archive.finalize();
